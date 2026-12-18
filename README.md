@@ -1,135 +1,230 @@
-# Ledger API
+# Ledger Guard – Secure Transaction & Ledger API
 
-A transaction/ledger REST API with atomic fund transfers and rule-based fraud detection.
+A secure transaction management application with atomic fund transfers, JWT authentication, idempotency, concurrency control, and rule-based fraud detection.
 
-Built with **FastAPI**, **async SQLAlchemy**, and **PostgreSQL**.
+Built using **FastAPI, Python, PostgreSQL, SQLAlchemy, React, and TypeScript**.
 
 ## Features
 
-- Create accounts, deposit funds, transfer between accounts, view transaction history
-- **JWT auth + ownership checks**: every money-moving or balance-reading endpoint requires
-  a bearer token, and you can only act on the account you authenticated as (see
-  `tests/test_api.py::test_cannot_transfer_from_someone_elses_account`)
-- **Idempotency keys** on `/transfers`: a client-supplied `Idempotency-Key` header makes
-  retried requests (network blips, double-clicks) replay the original result instead of
-  double-executing the transfer
-- **Atomic transfers**: `SELECT ... FOR UPDATE` row locking + deterministic lock ordering
-  (prevents lost updates and deadlocks under concurrent load — see `tests/test_api.py::test_concurrent_transfers_no_lost_updates`)
-- **Rule-based fraud detection**:
-  - Amount rule: flags transfers over $10,000, hard-blocks transfers over $50,000
-  - Velocity rule: flags accounts making 5+ transactions within 60 seconds
-  - Blocked transactions still create an audit record (no funds move)
-- Money stored as `Numeric(18,2)`, never `float`
+### 1. Account Management
+- Register new user accounts.
+- Secure password-based authentication.
+- View account details and balances.
+- Deposit funds into an account.
+- Access transaction history.
 
-## Setup
+### 2. Authentication & Authorization
+- JWT-based authentication using bearer tokens.
+- Protected endpoints for balance access and money transfers.
+- Account ownership verification to prevent unauthorized transactions.
+- Users can only access and operate on their own accounts.
+
+### 3. Secure Money Transfers
+- Transfer funds between accounts.
+- Atomic database transactions to ensure consistency.
+- Row-level locking using `SELECT FOR UPDATE`.
+- Deterministic lock ordering to reduce deadlock risks.
+- Monetary values stored using `Numeric(18,2)` instead of floating-point types.
+
+### 4. Idempotency
+- Supports client-generated `Idempotency-Key` headers for transfer requests.
+- Prevents duplicate transfers caused by retries or repeated requests.
+- Stores the original response and replays it for repeated requests.
+- Rejects reuse of an idempotency key with a different request payload.
+- Uses database uniqueness constraints to handle concurrent duplicate requests safely.
+
+### 5. Rule-Based Fraud Detection
+
+The application includes a rule-based fraud detection mechanism to identify potentially suspicious transactions.
+
+| Fraud Rule | Action |
+|---|---|
+| Transaction amount above $10,000 | Flag for review |
+| Transaction amount above $50,000 | Block transaction |
+| 5 or more transactions within 60 seconds | Flag account |
+
+- Flagged transactions are completed but marked for review.
+- Blocked transactions do not move funds.
+- Blocked attempts are recorded for auditing.
+- Fraud checks execute within the locked database transaction to maintain consistency during concurrent requests.
+
+## Technology Stack
+
+| Component | Technologies |
+|---|---|
+| Backend | Python, FastAPI |
+| Database | PostgreSQL |
+| ORM | SQLAlchemy (Async) |
+| Authentication | JWT |
+| Frontend | React, TypeScript |
+| Build Tool | Vite |
+| Testing | Pytest |
+| API Documentation | Swagger UI / OpenAPI |
+
+## Project Structure
+
+```text
+ledger-guard/
+│
+├── backend/
+│   └── app/
+│       ├── auth.py
+│       ├── config.py
+│       ├── crud.py
+│       ├── database.py
+│       ├── fraud.py
+│       ├── idempotency.py
+│       ├── main.py
+│       ├── models.py
+│       └── schemas.py
+│
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── DashboardScreen.tsx
+│   │   │   ├── HistoryScreen.tsx
+│   │   │   ├── LoginScreen.tsx
+│   │   │   ├── RegistrationScreen.tsx
+│   │   │   ├── SendMoneyScreen.tsx
+│   │   │   └── SettingsScreen.tsx
+│   │   ├── api.ts
+│   │   ├── App.tsx
+│   │   └── types.ts
+│   ├── package.json
+│   └── vite.config.ts
+│
+├── tests/
+│   └── test_api.py
+│
+├── .env.example
+├── .gitignore
+├── pytest.ini
+├── requirements.txt
+└── README.md
+```
+
+## Getting Started
+
+### Prerequisites
+
+- Python 3.10+
+- Node.js and npm
+- PostgreSQL
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/YOUR_USERNAME/ledger-guard.git
+cd ledger-guard
+```
+
+### 2. Backend Setup
+
+Create and activate a virtual environment:
+
+```bash
+python -m venv .venv
+```
+
+Windows PowerShell:
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+Install dependencies:
 
 ```bash
 pip install -r requirements.txt
+```
 
-# Point at your own Postgres instance
-cp .env.example .env
-# edit .env with your DATABASE_URL, e.g.:
-# DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/ledger_db
+Configure environment variables:
 
-createdb ledger_db   # or use an existing DB
+```bash
+copy .env.example .env
+```
 
+Update the `.env` file with your PostgreSQL database URL and required configuration.
+
+Example:
+
+```env
+DATABASE_URL=postgresql+asyncpg://postgres:password@localhost:5432/ledger_db
+```
+
+Create the PostgreSQL database:
+
+```sql
+CREATE DATABASE ledger_db;
+```
+
+Start the backend from the appropriate project directory:
+
+```bash
 uvicorn app.main:app --reload
 ```
 
-Interactive docs at `http://localhost:8000/docs`.
+Backend runs at:
 
-## Running tests
+`http://localhost:8000`
 
-Start the server, then in another terminal:
+Interactive API documentation:
+
+`http://localhost:8000/docs`
+
+### 3. Frontend Setup
+
+Open another terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Vite will display the local frontend URL in the terminal.
+
+## API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/accounts` | Register a new account |
+| POST | `/auth/login` | Authenticate and obtain JWT |
+| GET | `/accounts/{id}` | Retrieve account details |
+| POST | `/accounts/{id}/deposit` | Deposit funds |
+| POST | `/transfers` | Transfer funds between accounts |
+| GET | `/accounts/{id}/transactions` | Retrieve transaction history |
+
+**Authentication:** All account balance, deposit, transfer, and transaction-history operations require a valid JWT and appropriate account ownership.
+
+## Database & Transaction Safety
+
+The application uses database-level transaction management to maintain financial consistency.
+
+- **Atomicity:** Transfers either complete fully or roll back.
+- **Row-level locking:** Prevents concurrent transfers from using stale account balances.
+- **Deadlock prevention:** Account rows are locked in a consistent UUID order.
+- **Identity map handling:** `populate_existing=True` ensures locked queries refresh previously loaded SQLAlchemy objects.
+- **Idempotency:** Transfer outcomes are stored within the same database transaction as the operation.
+- **Auditability:** Blocked transactions are recorded even when funds are not transferred.
+
+## Testing
+
+Run the test suite using:
 
 ```bash
 pytest tests/test_api.py -v
 ```
 
-## API
+Tests cover:
 
-| Method | Path                              | Auth required?      | Description                    |
-|--------|------------------------------------|----------------------|--------------------------------|
-| POST   | `/accounts`                        | No (this *is* signup) | Register an account (owner_name + password) |
-| POST   | `/auth/login`                      | No                    | Exchange credentials for a JWT (form-encoded `username`/`password`) |
-| GET    | `/accounts/{id}`                   | Yes, must own account | Get account details            |
-| POST   | `/accounts/{id}/deposit`           | Yes, must own account | Deposit funds                  |
-| POST   | `/transfers`                       | Yes, must own `from_account_id` | Transfer between two accounts (optional `Idempotency-Key` header) |
-| GET    | `/accounts/{id}/transactions`      | Yes, must own account | Transaction history            |
+- Account registration and authentication.
+- Account ownership and authorization.
+- Money transfers and transaction history.
+- Duplicate transfer prevention using idempotency keys.
+- Fraud detection rules.
+- Concurrent transfers and balance consistency.
 
-### Example: register, log in, transfer
+## License
 
-```bash
-curl -X POST localhost:8000/accounts \
-  -d '{"owner_name":"alice","password":"correct-horse-battery","initial_balance":1000}' \
-  -H "Content-Type: application/json"
-
-TOKEN=$(curl -X POST localhost:8000/auth/login \
-  -d "username=alice&password=correct-horse-battery" | jq -r .access_token)
-
-curl -X POST localhost:8000/transfers \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -H "Idempotency-Key: $(uuidgen)" \
-  -d '{"from_account_id":"<alice-id>","to_account_id":"<bob-id>","amount":50}'
-```
-
-## Design notes (for interview talking points)
-
-**Auth & authorization.** JWT bearer tokens, one per account (`sub` claim = account UUID).
-Every endpoint that reads a balance or moves money calls `auth.require_owner()`, which
-403s unless the authenticated caller's account matches the account being acted on. The
-important case: `POST /transfers` checks the caller owns `from_account_id`, not just that
-they're logged in — otherwise any authenticated user could drain any account by just
-naming it in the request body.
-
-**A real concurrency bug this surfaced.** Wiring in auth introduced a subtle bug worth
-knowing about: FastAPI caches a given `Depends()` per request, so `get_current_account`'s
-internal DB lookup and the endpoint's own `db` session are the *same* SQLAlchemy session.
-That lookup reads the caller's account row *without* a lock (just to identify who's
-calling). When `crud.transfer()` later runs its `SELECT ... FOR UPDATE` on that same row,
-SQLAlchemy's identity map returned the *already-loaded, unlocked* Python object instead of
-refreshing it — so the DB-level lock was real, but the balance we computed off of wasn't.
-Under concurrent load this caused silent lost updates despite the "correct" locking code.
-Fix: `.execution_options(populate_existing=True)` on the locked `SELECT`, forcing it to
-overwrite the cached instance. Confirmed with a 20-concurrent-transfer test asserting the
-exact expected final balance (see `test_concurrent_transfers_no_lost_updates`) — it failed
-before the fix and passes after.
-
-**Idempotency.** `POST /transfers` accepts an optional `Idempotency-Key` header. The first
-request with a given key executes normally; the key and its outcome (including error
-responses like a fraud block) are recorded in the same DB transaction as the transfer
-itself. A retry with the same key returns the stored response without re-executing —
-verified for both successful transfers and blocked ones. Reusing a key with a *different*
-request body is rejected (422) rather than silently returning a mismatched result. The
-key's uniqueness constraint is what makes concurrent duplicate requests race-safe: only
-one `INSERT` wins, the loser reads back the winner's result.
-
-**Atomicity.** A transfer touches two account rows. Without locking, two concurrent
-transfers can both read the same starting balance and one update overwrites the
-other ("lost update"). `crud.transfer()` locks both rows with `SELECT ... FOR UPDATE`
-before reading balances. To avoid deadlocking when transfer A→B and B→A run at the
-same time, both always lock in the same order (lower UUID first) — see the
-`sorted([from_account_id, to_account_id])` in `crud.py`.
-
-**Why `db.flush()` before `db.commit()`.** Flush pushes pending SQL to the DB inside
-the still-open transaction, so constraint violations or generated values surface
-before we commit — meaning we can still cleanly roll back rather than discovering a
-problem after the transaction is already durable.
-
-**Fraud rules run inside the locked transaction.** The velocity check queries recent
-transactions for the sending account while its row is still locked, so a burst of
-concurrent requests can't all "see" a stale count and slip past the limit.
-
-**Blocked vs. flagged.** Flagged transactions still complete (money moves, but it's
-marked for review) — this mirrors how real fraud systems triage rather than blindly
-block. Hard-blocked transactions never move money but are still recorded, which
-matters for audit trails and dispute investigation.
-
-## Possible extensions
-
-- Alembic migrations instead of `create_all`
-- Refresh tokens / token revocation (current JWTs are stateless and can't be revoked early)
-- A `CHECK (balance >= 0)` DB constraint as a second line of defense
-- Async background job to notify a "fraud review" queue for flagged transactions
-- Rate limiting on `/auth/login` to slow down credential-stuffing attempts
+This project is developed for educational and portfolio purposes.
