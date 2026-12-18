@@ -1,0 +1,23 @@
+
+# Environment variables
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Local databases
+*.sqlite
+*.sqlite3
+*.db
+
+# Frontend
+node_modules/
+dist/
+
+# IDE
+.vscode/
+.idea/

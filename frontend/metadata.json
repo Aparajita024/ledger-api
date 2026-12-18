@@ -1,0 +1,6 @@
+{
+  "name": "Ledger",
+  "description": "A secure personal finance dashboard and ledger application to manage accounts, balances, transactions, and settings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

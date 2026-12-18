@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+sqlalchemy[asyncio]>=2.0
+asyncpg
+aiosqlite
+pydantic-settings
+pyjwt
+bcrypt
+python-multipart
+httpx
+pytest
+pytest-asyncio
+
